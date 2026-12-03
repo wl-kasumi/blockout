@@ -6,75 +6,668 @@
 <title>ブロックアウト 〜 ブロックをそとへ</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { min-height:100%; }
+
   body {
     font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
-    background: radial-gradient(1200px 800px at 50% -10%, #2b3a6e 0%, #141b3d 55%, #0b1030 100%);
-    color:#fff; min-height:100vh;
-    display:flex; flex-direction:column; align-items:center;
-    padding:14px 10px 34px; user-select:none; -webkit-user-select:none;
-    overflow-x:hidden; touch-action:manipulation;
+    color:#f3f6ff;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:16px 12px 36px;
+    user-select:none;
+    -webkit-user-select:none;
+    overflow-x:hidden;
+    touch-action:manipulation;
+    position:relative;
+    /* 奥行きのあるスタジオ・スポットライト背景 */
+    background:
+      radial-gradient(880px 520px at 50% -6%, rgba(132, 168, 255, 0.28) 0%, rgba(74, 98, 210, 0.12) 45%, transparent 74%),
+      radial-gradient(560px 460px at 14% 34%, rgba(154, 96, 255, 0.16) 0%, transparent 65%),
+      radial-gradient(560px 460px at 86% 36%, rgba(62, 195, 255, 0.13) 0%, transparent 65%),
+      radial-gradient(1200px 800px at 50% 108%, #1d1e48 0%, #101334 54%, #07091c 100%);
+    background-color:#07091c;
   }
-  h1 { font-size:25px; letter-spacing:.06em; text-shadow:0 2px 10px rgba(120,160,255,.55); }
-  h1 .star { color:#ffd94d; }
-  .sub { font-size:12px; opacity:.75; margin-top:2px; text-align:center; }
-  .bar { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center; margin:13px 0 4px; max-width:520px; }
-  .stat { background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.18); border-radius:999px; padding:6px 14px; font-size:14px; }
+
+  /* 柔らかいスポットライトと浮遊ボケ光 */
+  .bg-lights {
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    z-index:0;
+    overflow:hidden;
+  }
+  .spotlight {
+    position:absolute;
+    top:-120px;
+    left:50%;
+    transform:translateX(-50%);
+    width:min(960px, 145vw);
+    height:78vh;
+    background:
+      conic-gradient(from 180deg at 50% 0%,
+        transparent 0deg,
+        transparent 148deg,
+        rgba(175, 208, 255, 0.08) 163deg,
+        rgba(225, 238, 255, 0.15) 180deg,
+        rgba(175, 208, 255, 0.08) 197deg,
+        transparent 212deg,
+        transparent 360deg);
+    filter:blur(20px);
+    animation:spotSway 12s ease-in-out infinite alternate;
+  }
+  .spotlight-core {
+    position:absolute;
+    top:-80px;
+    left:50%;
+    transform:translateX(-50%);
+    width:460px;
+    height:240px;
+    border-radius:50%;
+    background:radial-gradient(ellipse at center, rgba(200, 224, 255, 0.24) 0%, rgba(120, 152, 255, 0.08) 50%, transparent 74%);
+    filter:blur(22px);
+  }
+  .stage-aura {
+    position:absolute;
+    top:42%;
+    left:50%;
+    transform:translate(-50%, -50%);
+    width:min(680px, 120vw);
+    height:520px;
+    border-radius:50%;
+    background:radial-gradient(ellipse at center, rgba(114, 134, 255, 0.14) 0%, rgba(84, 72, 205, 0.06) 48%, transparent 72%);
+    filter:blur(28px);
+  }
+  .ambient-vignette {
+    position:absolute;
+    inset:0;
+    background:radial-gradient(ellipse 80% 74% at 50% 44%, transparent 48%, rgba(3, 5, 18, 0.58) 100%);
+  }
+  @keyframes spotSway {
+    0%   { transform:translateX(-50%) rotate(-2deg) scaleX(0.98); opacity:0.86; }
+    100% { transform:translateX(-50%) rotate(2deg) scaleX(1.04); opacity:1; }
+  }
+
+  .bg-dust {
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    z-index:1;
+    overflow:hidden;
+  }
+  .dust-orb {
+    position:absolute;
+    border-radius:50%;
+    background:radial-gradient(circle, rgba(255,255,255,0.88) 0%, rgba(185,218,255,0.36) 48%, transparent 72%);
+    opacity:0;
+    animation:dustFloat linear infinite;
+  }
+  @keyframes dustFloat {
+    0%   { transform:translate3d(0, 14px, 0) scale(0.75); opacity:0; }
+    20%  { opacity:var(--op, 0.35); }
+    80%  { opacity:var(--op, 0.35); }
+    100% { transform:translate3d(var(--dx, 14px), -70px, 0) scale(1.1); opacity:0; }
+  }
+
+  /* 全UI要素を背景より前へ */
+  h1, .sub, .bar, #stage, #pad, #msg, .hint {
+    position:relative;
+    z-index:2;
+  }
+
+  h1 {
+    font-size:26px;
+    font-weight:800;
+    letter-spacing:.08em;
+    background:linear-gradient(180deg, #ffffff 15%, #dbe9ff 72%, #b4ccff 100%);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    filter:drop-shadow(0 3px 12px rgba(120, 166, 255, 0.45));
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+  }
+  h1 .star {
+    color:#ffe066;
+    -webkit-text-fill-color:#ffe066;
+    font-size:21px;
+    filter:drop-shadow(0 0 8px rgba(255, 220, 88, 0.85));
+  }
+  .sub {
+    font-size:12.5px;
+    color:rgba(218, 232, 255, 0.78);
+    margin-top:3px;
+    text-align:center;
+    letter-spacing:.03em;
+  }
+
+  .bar {
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    justify-content:center;
+    align-items:center;
+    margin:10px 0 2px;
+    max-width:540px;
+  }
+  .stat {
+    background:linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.05));
+    border:1px solid rgba(205, 228, 255, 0.20);
+    border-radius:999px;
+    padding:5px 14px;
+    font-size:13.5px;
+    color:#dce8ff;
+    box-shadow:0 4px 12px rgba(4, 7, 26, 0.35), inset 0 1px 0 rgba(255,255,255,0.22);
+    backdrop-filter:blur(8px);
+    -webkit-backdrop-filter:blur(8px);
+  }
+  .stat b {
+    color:#ffe478;
+    text-shadow:0 0 8px rgba(255, 218, 88, 0.42);
+  }
+
+  /* プラスチック玩具調のぷっくりボタン */
   button {
-    font-family:inherit; font-size:15px; color:#fff; cursor:pointer;
-    background:linear-gradient(180deg,#4a63c8,#35499c);
-    border:1px solid rgba(255,255,255,.25); border-radius:999px;
-    padding:8px 16px; box-shadow:0 3px 0 rgba(0,0,0,.35);
+    font-family:inherit;
+    font-size:14.5px;
+    font-weight:700;
+    color:#fff;
+    cursor:pointer;
+    background:linear-gradient(180deg, #5d7cf0 0%, #3d56b8 68%, #2e4396 100%);
+    border:1px solid rgba(220, 236, 255, 0.34);
+    border-radius:999px;
+    padding:7px 15px;
+    box-shadow:
+      0 4px 0 #1f2e6e,
+      0 7px 14px rgba(4, 8, 28, 0.45),
+      inset 0 2px 1px rgba(255, 255, 255, 0.38),
+      inset 0 -2px 3px rgba(0, 0, 0, 0.22);
+    text-shadow:0 1px 2px rgba(0, 0, 0, 0.35);
+    transition:transform .12s ease, box-shadow .12s ease, filter .12s ease;
   }
-  button:active { transform:translateY(2px); box-shadow:0 1px 0 rgba(0,0,0,.35); }
-  button.sub2 { background:linear-gradient(180deg,#5a5f7d,#3c405c); }
-  button.lv.on { background:linear-gradient(180deg,#ffb03a,#e8590c); }
-  /* ===== ステージ ===== */
+  button:hover { filter:brightness(1.08); }
+  button:active {
+    transform:translateY(3px);
+    box-shadow:
+      0 1px 0 #1f2e6e,
+      0 2px 6px rgba(4, 8, 28, 0.42),
+      inset 0 2px 1px rgba(255, 255, 255, 0.28);
+  }
+  button.sub2 {
+    background:linear-gradient(180deg, #656e96 0%, #464e72 68%, #353b5a 100%);
+    box-shadow:
+      0 4px 0 #232840,
+      0 7px 14px rgba(4, 8, 28, 0.40),
+      inset 0 2px 1px rgba(255, 255, 255, 0.30),
+      inset 0 -2px 3px rgba(0, 0, 0, 0.24);
+  }
+  button.sub2:active {
+    box-shadow:0 1px 0 #232840, 0 2px 6px rgba(4, 8, 28, 0.38);
+  }
+  button.lv {
+    padding:6px 13px;
+    font-size:13.5px;
+  }
+  button.lv.on {
+    background:linear-gradient(180deg, #ffc14d 0%, #f58618 65%, #d9560b 100%);
+    border-color:rgba(255, 240, 195, 0.65);
+    box-shadow:
+      0 4px 0 #943606,
+      0 7px 16px rgba(235, 110, 18, 0.42),
+      inset 0 2px 1px rgba(255, 255, 255, 0.55),
+      inset 0 -2px 3px rgba(0, 0, 0, 0.22);
+  }
+  button.lv.on:active {
+    box-shadow:0 1px 0 #943606, 0 2px 6px rgba(235, 110, 18, 0.38);
+  }
+
+  /* ===== ステージ（厚みのある立体プラスチックボード） ===== */
   #stage {
-    position:relative; margin-top:16px;
-    width:min(92vw, 460px);
-    background:linear-gradient(180deg,#4b3f8f,#372c6e);
-    border-radius:18px; box-shadow:0 10px 24px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.25);
+    position:relative;
+    margin-top:16px;
+    width:min(92vw, 456px);
+    background:linear-gradient(180deg, #4b3e92 0%, #372c72 52%, #29205a 100%);
+    border-radius:22px;
+    padding:6px;
+    border:1.5px solid rgba(190, 200, 255, 0.28);
+    /* ボード本体の立体厚み＋床へ落ちる深い影 */
+    box-shadow:
+      0 10px 0 #1e1647,
+      0 12px 0 rgba(9, 7, 28, 0.9),
+      0 22px 44px rgba(2, 4, 18, 0.72),
+      0 0 42px rgba(105, 125, 255, 0.16),
+      inset 0 2px 2px rgba(255, 255, 255, 0.32),
+      inset 0 -4px 8px rgba(10, 6, 36, 0.55);
+    overflow:visible;
   }
-  #grid { position:absolute; inset:0; display:grid; }
-  .frame { background:linear-gradient(180deg,#5a4ca8,#463a8c); border-radius:6px; margin:2px;
-    box-shadow: inset 0 2px 3px rgba(255,255,255,.25), inset 0 -2px 3px rgba(0,0,0,.3); }
-  .cell { background:rgba(20,16,60,.55); border-radius:4px; margin:1px;
-    box-shadow: inset 0 0 0 1px rgba(130,140,255,.14); }
+
+  #grid {
+    position:absolute;
+    inset:6px;
+    display:grid;
+    border-radius:16px;
+    overflow:visible;
+  }
+
+  /* 外枠ブロック（厚みとプラスチックの面取り） */
+  .frame {
+    position:relative;
+    background:linear-gradient(155deg, #6859b8 0%, #4e4096 55%, #3c3079 100%);
+    border-radius:8px;
+    margin:2px;
+    box-shadow:
+      inset 0 2.5px 2px rgba(255, 255, 255, 0.32),
+      inset 2px 0 2px rgba(255, 255, 255, 0.14),
+      inset 0 -4px 4px rgba(14, 10, 44, 0.52),
+      inset -2px 0 3px rgba(14, 10, 44, 0.32),
+      0 3px 5px rgba(6, 5, 24, 0.48);
+  }
+  /* 外枠の飾りボルト風くぼみ（玩具トレイの精密感） */
+  .frame::after {
+    content:"";
+    position:absolute;
+    inset:24%;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 35%, rgba(255,255,255,0.10), rgba(14,10,44,0.16));
+    box-shadow:inset 0 1px 2px rgba(10, 8, 36, 0.35), 0 1px 0 rgba(255,255,255,0.12);
+    pointer-events:none;
+  }
+
+  /* 盤面セル底（一段低く凹んだベースプレートの質感） */
+  .cell {
+    position:relative;
+    background:linear-gradient(180deg, #171341 0%, #1c184c 52%, #231e5a 100%);
+    border-radius:6px;
+    margin:1.5px;
+    box-shadow:
+      inset 0 3px 6px rgba(4, 3, 20, 0.72),
+      inset 0 -1px 1px rgba(165, 178, 255, 0.14),
+      inset 0 0 0 1px rgba(125, 140, 255, 0.12);
+  }
+  /* セル底の丸いソケットガイド（ブロック玩具のベースプレート感） */
+  .cell::after {
+    content:"";
+    position:absolute;
+    left:50%;
+    top:50%;
+    width:40%;
+    height:40%;
+    transform:translate(-50%, -50%);
+    border-radius:50%;
+    background:radial-gradient(circle at 60% 65%, rgba(160, 176, 255, 0.08) 0%, rgba(8, 6, 30, 0.36) 78%);
+    box-shadow:inset 0 1px 2px rgba(3, 2, 16, 0.65), 0 1px 0 rgba(165, 180, 255, 0.10);
+    pointer-events:none;
+  }
+
+  /* 出口ゲート（内側から発光するネオン＆クリスタル調ゲート） */
   .gate {
-    margin:2px; border-radius:6px; display:flex; align-items:center; justify-content:center;
-    font-size:15px; font-weight:bold; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.5);
-    box-shadow: inset 0 2px 3px rgba(255,255,255,.4), inset 0 -3px 4px rgba(0,0,0,.35), 0 0 0 1px rgba(0,0,0,.25);
-    cursor:pointer; position:relative; z-index:5;
+    margin:2px;
+    border-radius:9px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:16px;
+    font-weight:900;
+    color:#fff;
+    text-shadow:0 0 8px rgba(255,255,255,0.85), 0 1px 2px rgba(0,0,0,0.55);
+    background:
+      radial-gradient(ellipse 80% 70% at 50% 30%, rgba(255,255,255,0.42) 0%, transparent 65%),
+      linear-gradient(180deg, var(--gc1), var(--gc2));
+    border:1.5px solid rgba(255, 255, 255, 0.48);
+    box-shadow:
+      0 0 14px var(--gc1),
+      0 0 26px color-mix(in srgb, var(--gc1) 52%, transparent),
+      inset 0 2.5px 3px rgba(255, 255, 255, 0.62),
+      inset 0 -3px 5px rgba(0, 0, 0, 0.34);
+    cursor:pointer;
+    position:relative;
+    z-index:6;
+    overflow:hidden;
+    transition:transform .16s ease, filter .16s ease, box-shadow .16s ease;
   }
-  .gate.ready { animation:pulse .7s ease-in-out infinite alternate; }
-  @keyframes pulse { from { filter:brightness(1); } to { filter:brightness(1.45); } }
-  #layer { position:absolute; }
+  /* ゲート表面の光のライン */
+  .gate::before {
+    content:"";
+    position:absolute;
+    inset:2px;
+    border-radius:6px;
+    border:1px solid rgba(255, 255, 255, 0.32);
+    pointer-events:none;
+  }
+  /* 脱出準備完了（ready）時の強い発光＆シマー誘導 */
+  .gate.ready {
+    animation:gateReadyPulse .65s ease-in-out infinite alternate;
+    z-index:8;
+  }
+  .gate.ready::after {
+    content:"";
+    position:absolute;
+    inset:-40%;
+    background:linear-gradient(120deg, transparent 35%, rgba(255,255,255,0.72) 50%, transparent 65%);
+    animation:gateShimmer 1.1s linear infinite;
+    pointer-events:none;
+  }
+  .gate.ready .gate-arrow {
+    display:inline-block;
+    animation:arrowNudge .55s ease-in-out infinite alternate;
+  }
+  .gate.side-top.ready .gate-arrow    { --ax:0px; --ay:-3px; }
+  .gate.side-bottom.ready .gate-arrow { --ax:0px; --ay:3px; }
+  .gate.side-left.ready .gate-arrow   { --ax:-3px; --ay:0px; }
+  .gate.side-right.ready .gate-arrow  { --ax:3px; --ay:0px; }
+
+  @keyframes gateReadyPulse {
+    from {
+      filter:brightness(1.08) saturate(1.1);
+      box-shadow:
+        0 0 16px var(--gc1),
+        0 0 30px var(--gc1),
+        inset 0 2.5px 4px rgba(255, 255, 255, 0.72),
+        inset 0 -3px 5px rgba(0, 0, 0, 0.28);
+    }
+    to {
+      filter:brightness(1.38) saturate(1.25);
+      box-shadow:
+        0 0 22px #fff,
+        0 0 42px var(--gc1),
+        inset 0 2.5px 6px rgba(255, 255, 255, 0.92),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.2);
+    }
+  }
+  @keyframes gateShimmer {
+    from { transform:translateX(-75%) rotate(10deg); }
+    to   { transform:translateX(75%) rotate(10deg); }
+  }
+  @keyframes arrowNudge {
+    from { transform:translate(0, 0) scale(1); }
+    to   { transform:translate(var(--ax, 0px), var(--ay, 0px)) scale(1.16); }
+  }
+
+  /* ブロック脱出時のゲートフラッシュ */
+  .gate.flash {
+    animation:gateFlash 480ms ease-out forwards;
+  }
+  @keyframes gateFlash {
+    0%   { filter:brightness(2.2); transform:scale(1.1); box-shadow:0 0 32px #fff, 0 0 54px var(--gc1); }
+    100% { filter:brightness(1); transform:scale(1); }
+  }
+
+  /* ブロックレイヤー＆脱出演出レイヤー */
+  #layer {
+    position:absolute;
+    z-index:10;
+    pointer-events:auto;
+  }
+  #fx-layer {
+    position:absolute;
+    inset:6px;
+    z-index:25;
+    pointer-events:none;
+    overflow:visible;
+  }
+
+  /* ===== プラスチック製ブロック玩具 ===== */
   .block {
-    position:absolute; border-radius:14%;
-    box-shadow: inset 0 3px 4px rgba(255,255,255,.45), inset 0 -5px 6px rgba(0,0,0,.30), 0 4px 7px rgba(0,0,0,.45);
-    transition:left .16s ease, top .16s ease, opacity .3s ease, transform .3s ease;
-    cursor:pointer; z-index:3;
+    position:absolute;
+    background:transparent;
+    /* L字などの実シルエットに沿った立体的な底面影 */
+    filter:drop-shadow(0 5px 5px rgba(4, 6, 26, 0.58)) drop-shadow(0 2px 1px rgba(4, 6, 26, 0.42));
+    transition:left .14s cubic-bezier(0.22, 1, 0.36, 1), top .14s cubic-bezier(0.22, 1, 0.36, 1), transform .16s cubic-bezier(0.22, 1, 0.36, 1), filter .16s ease;
+    cursor:pointer;
+    z-index:3;
+    will-change:transform, left, top;
   }
-  .block.sel { outline:3px solid #fff; outline-offset:1px; z-index:4;
-    filter:brightness(1.18); }
+  .block:hover:not(.sel) {
+    filter:
+      brightness(1.06)
+      drop-shadow(0 7px 7px rgba(4, 6, 26, 0.62))
+      drop-shadow(0 2px 1px rgba(4, 6, 26, 0.42));
+  }
+
+  /* 選択中ブロック（実シルエットに沿ったリッチな白発光リム＆浮き上がり） */
+  .block.sel {
+    z-index:12;
+    transform:translateY(-3px) scale(1.025);
+    animation:selGlow 1.15s ease-in-out infinite alternate;
+  }
+  @keyframes selGlow {
+    from {
+      filter:
+        brightness(1.10)
+        drop-shadow(0 0 1.8px #ffffff)
+        drop-shadow(0 0 8px rgba(255, 255, 255, 0.78))
+        drop-shadow(0 10px 12px rgba(4, 6, 28, 0.66));
+    }
+    to {
+      filter:
+        brightness(1.20)
+        drop-shadow(0 0 2.4px #ffffff)
+        drop-shadow(0 0 14px rgba(255, 248, 200, 0.95))
+        drop-shadow(0 12px 16px rgba(4, 6, 28, 0.70));
+    }
+  }
+
+  /* ブロックの各セル（隣接セルと一体化して1パーツ成型プラスチックに見える） */
+  .bcell {
+    position:absolute;
+    /* 光沢ABSプラスチックの柔らかいグラデーション＋斜めツヤ */
+    background-image:
+      radial-gradient(ellipse 95% 70% at 24% 18%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.06) 52%, transparent 72%),
+      linear-gradient(148deg, var(--bc1) 0%, var(--bc2) 100%);
+    overflow:hidden;
+  }
+  /* 選択中のセルにほんのり明るいプラスチック光沢を重ねる */
+  .block.sel .bcell::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    background:rgba(255, 255, 255, 0.10);
+    pointer-events:none;
+  }
+
+  /* プラスチックのスタッド（立体的な丸い突起） */
   .stud {
-    position:absolute; width:34%; height:34%; left:33%; top:33%;
-    transform:translate(-50%,-50%); border-radius:50%;
-    background:radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), rgba(255,255,255,.08) 55%, rgba(0,0,0,.14));
-    box-shadow: inset 0 -2px 3px rgba(0,0,0,.22), 0 1px 1px rgba(255,255,255,.25);
+    position:absolute;
+    width:52%;
+    height:52%;
+    left:50%;
+    top:50%;
+    transform:translate(-50%, -50%);
+    border-radius:50%;
+    /* 突起の立体上面グラデーション */
+    background:
+      radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.16) 40%, rgba(0, 0, 0, 0.08) 78%, rgba(0, 0, 0, 0.26) 100%),
+      linear-gradient(155deg, var(--bc1) 0%, var(--bc2) 100%);
+    /* 突起の側面の厚み＋ブロック面への落とし影 */
+    box-shadow:
+      0 3.5px 4.5px rgba(8, 8, 28, 0.42),
+      0 1.5px 1px rgba(8, 8, 28, 0.32),
+      inset 0 2px 2px rgba(255, 255, 255, 0.72),
+      inset 0 -3px 3px rgba(0, 0, 0, 0.32),
+      0 0 0 0.8px rgba(255, 255, 255, 0.18);
+    pointer-events:none;
   }
-  /* ===== 方向パッド ===== */
-  #pad { display:grid; grid-template-columns:repeat(3,58px); grid-template-rows:repeat(3,58px);
-    gap:6px; margin-top:18px; }
-  #pad button { border-radius:16px; font-size:24px; padding:0; background:linear-gradient(180deg,#5a4ca8,#3c2f78); }
+  /* スタッド左上のシャープなプラスチック鏡面ハイライト */
+  .stud::before {
+    content:"";
+    position:absolute;
+    top:14%;
+    left:16%;
+    width:42%;
+    height:24%;
+    border-radius:50%;
+    background:linear-gradient(180deg, rgba(255,255,255,0.86), rgba(255,255,255,0.08));
+    transform:rotate(-26deg);
+  }
+
+  /* ===== 出口へ飛び出す脱出アニメーション ===== */
+  .exit-ghost {
+    position:absolute;
+    pointer-events:none;
+    z-index:26;
+    filter:
+      brightness(1.25)
+      drop-shadow(0 0 12px var(--gc1, #fff))
+      drop-shadow(0 8px 14px rgba(2, 4, 20, 0.6));
+    animation:blockEscape 430ms cubic-bezier(0.22, 0.9, 0.32, 1) forwards;
+  }
+  @keyframes blockEscape {
+    0% {
+      transform:translate(0, 0) scale(1.04);
+      opacity:1;
+    }
+    28% {
+      transform:translate(calc(var(--ex) * 0.25), calc(var(--ey) * 0.25)) scale(1.08);
+      opacity:1;
+      filter:brightness(1.55) drop-shadow(0 0 22px #fff) drop-shadow(0 0 32px var(--gc1, #fff));
+    }
+    100% {
+      transform:translate(var(--ex), var(--ey)) scale(0.55);
+      opacity:0;
+      filter:brightness(2.0) drop-shadow(0 0 28px #fff);
+    }
+  }
+
+  /* 出口から弾け飛ぶキラキラ＆スターパーティクル */
+  .exit-spark {
+    position:absolute;
+    pointer-events:none;
+    z-index:28;
+    border-radius:50%;
+    box-shadow:0 0 10px currentColor;
+    animation:sparkFly 560ms cubic-bezier(0.16, 0.88, 0.3, 1) forwards;
+  }
+  .exit-star {
+    position:absolute;
+    pointer-events:none;
+    z-index:29;
+    font-size:18px;
+    filter:drop-shadow(0 0 8px rgba(255, 232, 120, 0.95));
+    animation:starPopFly 680ms cubic-bezier(0.16, 0.88, 0.3, 1) forwards;
+  }
+  @keyframes sparkFly {
+    0%   { transform:translate(-50%, -50%) scale(1.1); opacity:1; }
+    100% { transform:translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(0.15); opacity:0; }
+  }
+  @keyframes starPopFly {
+    0%   { transform:translate(-50%, -50%) scale(0.3) rotate(0deg); opacity:1; }
+    65%  { opacity:1; }
+    100% { transform:translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(1.15) rotate(160deg); opacity:0; }
+  }
+
+  /* ===== 方向パッド（立体感のある押しやすいプラスチックキー） ===== */
+  #pad {
+    display:grid;
+    grid-template-columns:repeat(3, 58px);
+    grid-template-rows:repeat(3, 58px);
+    gap:7px;
+    margin-top:24px;
+    padding:10px;
+    border-radius:22px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.08), rgba(14,16,44,0.35));
+    border:1px solid rgba(190, 212, 255, 0.16);
+    box-shadow:0 10px 24px rgba(3, 5, 22, 0.45), inset 0 1px 0 rgba(255,255,255,0.16);
+  }
+  #pad button {
+    border-radius:16px;
+    font-size:23px;
+    padding:0;
+    background:linear-gradient(180deg, #6b5cc2 0%, #4b3d99 65%, #392d7c 100%);
+    border:1px solid rgba(215, 220, 255, 0.34);
+    box-shadow:
+      0 5px 0 #231a56,
+      0 8px 14px rgba(4, 6, 26, 0.5),
+      inset 0 2.5px 2px rgba(255, 255, 255, 0.38),
+      inset 0 -2px 3px rgba(0, 0, 0, 0.25);
+  }
+  #pad button:active {
+    transform:translateY(4px);
+    box-shadow:
+      0 1px 0 #231a56,
+      0 2px 6px rgba(4, 6, 26, 0.48),
+      inset 0 2px 2px rgba(255, 255, 255, 0.26);
+  }
   #pad .sp { visibility:hidden; }
-  #msg { min-height:30px; font-size:19px; margin-top:14px; text-align:center; }
-  .hint { font-size:12px; opacity:.65; margin-top:4px; text-align:center; line-height:1.7; max-width:480px; }
-  .confetti { position:fixed; top:-12px; border-radius:3px; pointer-events:none; z-index:50; animation:fall linear forwards; }
-  @keyframes fall { to { transform:translateY(105vh) rotate(720deg); opacity:.9; } }
+
+  /* メッセージ＆クリア表示 */
+  #msg {
+    min-height:30px;
+    font-size:18px;
+    font-weight:700;
+    margin-top:14px;
+    text-align:center;
+    color:#ffe478;
+    text-shadow:0 2px 10px rgba(255, 210, 75, 0.5);
+  }
+  #msg:not(:empty) {
+    padding:10px 20px;
+    border-radius:18px;
+    background:linear-gradient(145deg, rgba(44, 56, 128, 0.9), rgba(20, 24, 68, 0.94));
+    border:1.5px solid rgba(255, 226, 122, 0.72);
+    box-shadow:0 12px 28px rgba(3, 5, 22, 0.6), 0 0 24px rgba(255, 214, 90, 0.32);
+    animation:msgPop 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes msgPop {
+    0%   { transform:scale(0.75) translateY(8px); opacity:0; }
+    100% { transform:scale(1) translateY(0); opacity:1; }
+  }
+
+  .hint {
+    font-size:12px;
+    color:rgba(208, 222, 255, 0.68);
+    margin-top:8px;
+    text-align:center;
+    line-height:1.7;
+    max-width:480px;
+  }
+
+  /* 紙吹雪＆クリアスター */
+  .confetti {
+    position:fixed;
+    top:-16px;
+    border-radius:3px;
+    pointer-events:none;
+    z-index:50;
+    animation:fall linear forwards;
+  }
+  @keyframes fall {
+    0%   { transform:translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg); opacity:1; }
+    50%  { transform:translate3d(var(--sway, 24px), 54vh, 0) rotateX(360deg) rotateY(260deg) rotateZ(360deg); opacity:1; }
+    100% { transform:translate3d(var(--sway2, -16px), 108vh, 0) rotateX(720deg) rotateY(520deg) rotateZ(720deg); opacity:0; }
+  }
+  .win-star-fx {
+    position:fixed;
+    pointer-events:none;
+    z-index:52;
+    filter:drop-shadow(0 0 10px rgba(255, 224, 96, 0.95));
+    animation:winStarBurst cubic-bezier(0.14, 0.88, 0.3, 1) forwards;
+  }
+  @keyframes winStarBurst {
+    0%   { transform:translate(-50%, -50%) scale(0.2) rotate(0deg); opacity:0; }
+    18%  { opacity:1; }
+    72%  { opacity:1; }
+    100% { transform:translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(1.2) rotate(220deg); opacity:0; }
+  }
+
+  @media (max-width:420px) {
+    body { padding:12px 8px 26px; }
+    h1 { font-size:23px; }
+    #pad { grid-template-columns:repeat(3, 52px); grid-template-rows:repeat(3, 52px); gap:6px; margin-top:20px; padding:8px; }
+    #pad button { font-size:21px; border-radius:14px; }
+  }
 </style>
 </head>
 <body>
+  <div class="bg-lights" aria-hidden="true">
+    <div class="spotlight"></div>
+    <div class="spotlight-core"></div>
+    <div class="stage-aura"></div>
+    <div class="ambient-vignette"></div>
+  </div>
+  <div class="bg-dust" id="bgDust" aria-hidden="true"></div>
+
   <h1><span class="star">★</span> ブロックアウト <span class="star">★</span></h1>
   <div class="sub">ブロックを うごかして、おなじ色の 出口から そとへ出そう</div>
 
@@ -92,6 +685,7 @@
   <div id="stage">
     <div id="grid"></div>
     <div id="layer"></div>
+    <div id="fx-layer"></div>
   </div>
 
   <div id="pad">
@@ -219,6 +813,26 @@ let levelIdx = 0, blocks = [], gates = [], W = 0, H = 0;
 let selected = -1, moves = 0, history = [], won = false;
 let audioCtx = null;
 
+/* 背景の柔らかい光の粒を初期化 */
+(function initBgDust(){
+  const box = document.getElementById("bgDust");
+  for(let i=0; i<16; i++){
+    const o = document.createElement("div");
+    o.className = "dust-orb";
+    const s = 4 + Math.random()*9;
+    const dur = 9 + Math.random()*11;
+    o.style.cssText =
+      "left:" + (Math.random()*100).toFixed(1) + "%;" +
+      "top:" + (15 + Math.random()*80).toFixed(1) + "%;" +
+      "width:" + s.toFixed(1) + "px;height:" + s.toFixed(1) + "px;" +
+      "--op:" + (0.18 + Math.random()*0.30).toFixed(2) + ";" +
+      "--dx:" + ((Math.random()-0.5)*48).toFixed(1) + "px;" +
+      "animation-duration:" + dur.toFixed(1) + "s;" +
+      "animation-delay:" + (-Math.random()*dur).toFixed(1) + "s;";
+    box.appendChild(o);
+  }
+})();
+
 function beep(freq, dur, type, vol, when){
   try{
     audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
@@ -246,6 +860,7 @@ function loadLevel(idx){
   selected = -1; moves = 0; history = []; won = false;
   document.getElementById("lvname").textContent = (idx+1) + "：" + L.name;
   document.getElementById("msg").textContent = "";
+  document.getElementById("fx-layer").innerHTML = "";
   document.querySelectorAll("#levels button").forEach((b,i)=> b.classList.toggle("on", i===idx));
   render();
 }
@@ -260,15 +875,143 @@ function doSlide(dx, dy){
   blocks = nb; moves++;
   sndMove(); render();
 }
+
+/* プラスチックブロックのセルDOMを構築（隣接セルを一体化して成型玩具の質感を出す） */
+function populateBlockCells(el, b, minx, maxx, miny, maxy){
+  const cols = maxx - minx + 1;
+  const rows = maxy - miny + 1;
+  const cset = new Set(b.cells.map(c => cellKey(c[0], c[1])));
+  const c1 = COLORS[b.color][0], c2 = COLORS[b.color][1];
+  const gap = 1.5; // 外周の遊び（別ブロックとの区別用）
+
+  b.cells.forEach(c=>{
+    const hasT = cset.has(cellKey(c[0], c[1]-1));
+    const hasB = cset.has(cellKey(c[0], c[1]+1));
+    const hasL = cset.has(cellKey(c[0]-1, c[1]));
+    const hasR = cset.has(cellKey(c[0]+1, c[1]));
+
+    const rTL = (!hasT && !hasL) ? "10px" : "0px";
+    const rTR = (!hasT && !hasR) ? "10px" : "0px";
+    const rBR = (!hasB && !hasR) ? "10px" : "0px";
+    const rBL = (!hasB && !hasL) ? "10px" : "0px";
+
+    const shadows = [];
+    if(!hasT) shadows.push("inset 0 3px 3px rgba(255,255,255,0.56)");
+    if(!hasL) shadows.push("inset 2.5px 0 3px rgba(255,255,255,0.30)");
+    if(!hasB) shadows.push("inset 0 -5px 5px rgba(0,0,0,0.36)");
+    if(!hasR) shadows.push("inset -3px 0 4px rgba(0,0,0,0.24)");
+
+    const leftPct = (c[0] - minx) * 100 / cols;
+    const topPct  = (c[1] - miny) * 100 / rows;
+    const wPct    = 100 / cols;
+    const hPct    = 100 / rows;
+
+    const padL = hasL ? 0 : gap;
+    const padR = hasR ? -0.6 : gap; // 隣接セル同士のサブピクセル隙間を完全消去
+    const padT = hasT ? 0 : gap;
+    const padB = hasB ? -0.6 : gap;
+
+    const bgPosX = cols > 1 ? ((c[0] - minx) / (cols - 1) * 100) : 0;
+    const bgPosY = rows > 1 ? ((c[1] - miny) / (rows - 1) * 100) : 0;
+
+    const cell = document.createElement("div");
+    cell.className = "bcell";
+    cell.style.cssText =
+      "--bc1:" + c1 + ";--bc2:" + c2 + ";" +
+      "left:calc(" + leftPct + "% + " + padL + "px);" +
+      "top:calc(" + topPct + "% + " + padT + "px);" +
+      "width:calc(" + wPct + "% - " + (padL + padR) + "px);" +
+      "height:calc(" + hPct + "% - " + (padT + padB) + "px);" +
+      "background-size:" + (cols * 100) + "% " + (rows * 100) + "%;" +
+      "background-position:" + bgPosX + "% " + bgPosY + "%;" +
+      "border-radius:" + rTL + " " + rTR + " " + rBR + " " + rBL + ";" +
+      (shadows.length ? "box-shadow:" + shadows.join(",") + ";" : "");
+
+    const st = document.createElement("div");
+    st.className = "stud";
+    cell.appendChild(st);
+    el.appendChild(cell);
+  });
+}
+
+/* 出口へ飛び出すリッチアニメーション（ゲーム状態には干渉しないゴースト演出） */
+function playExitFX(b, g){
+  const fx = document.getElementById("fx-layer");
+  const xs = b.cells.map(c=>c[0]), ys = b.cells.map(c=>c[1]);
+  const minx = Math.min(...xs), maxx = Math.max(...xs);
+  const miny = Math.min(...ys), maxy = Math.max(...ys);
+
+  const uw = 100 / (W + 2), uh = 100 / (H + 2);
+  const ghost = document.createElement("div");
+  ghost.className = "exit-ghost";
+  ghost.style.left = ((minx + 1) * uw) + "%";
+  ghost.style.top = ((miny + 1) * uh) + "%";
+  ghost.style.width = ((maxx - minx + 1) * uw) + "%";
+  ghost.style.height = ((maxy - miny + 1) * uh) + "%";
+  ghost.style.setProperty("--gc1", COLORS[b.color][0]);
+
+  const dist = 78;
+  const vec = { top:[0, -dist], bottom:[0, dist], left:[-dist, 0], right:[dist, 0] }[g.side];
+  ghost.style.setProperty("--ex", vec[0] + "px");
+  ghost.style.setProperty("--ey", vec[1] + "px");
+
+  populateBlockCells(ghost, b, minx, maxx, miny, maxy);
+  fx.appendChild(ghost);
+  setTimeout(()=> ghost.remove(), 460);
+
+  // ゲート中心から同色キラキラ＆⭐パーティクルを放出
+  let gx = 50, gy = 50;
+  if(g.side === "top")    { gx = (g.at + g.len/2 + 1) * uw; gy = 0.5 * uh; }
+  if(g.side === "bottom") { gx = (g.at + g.len/2 + 1) * uw; gy = (H + 1.5) * uh; }
+  if(g.side === "left")   { gx = 0.5 * uw; gy = (g.at + g.len/2 + 1) * uh; }
+  if(g.side === "right")  { gx = (W + 1.5) * uw; gy = (g.at + g.len/2 + 1) * uh; }
+
+  const c1 = COLORS[b.color][0];
+  for(let k=0; k<14; k++){
+    const sp = document.createElement("div");
+    sp.className = "exit-spark";
+    const ang = Math.random() * Math.PI * 2;
+    const r = 24 + Math.random() * 44;
+    const sz = 4 + Math.random() * 6;
+    sp.style.cssText =
+      "left:" + gx + "%;top:" + gy + "%;" +
+      "width:" + sz.toFixed(1) + "px;height:" + sz.toFixed(1) + "px;" +
+      "background:" + (k % 3 === 0 ? "#ffffff" : c1) + ";color:" + c1 + ";" +
+      "--sx:" + (Math.cos(ang)*r + vec[0]*0.32).toFixed(1) + "px;" +
+      "--sy:" + (Math.sin(ang)*r + vec[1]*0.32).toFixed(1) + "px;" +
+      "animation-delay:" + (k * 14) + "ms;";
+    fx.appendChild(sp);
+    setTimeout(()=> sp.remove(), 680);
+  }
+  const icons = ["⭐", "✨", "⭐", "✨"];
+  icons.forEach((ic, k)=>{
+    const st = document.createElement("div");
+    st.className = "exit-star";
+    st.textContent = ic;
+    const ang = (Math.PI * 2 * k / icons.length) + (Math.random() - 0.5) * 0.4;
+    const r = 34 + Math.random() * 26;
+    st.style.cssText =
+      "left:" + gx + "%;top:" + gy + "%;" +
+      "--sx:" + (Math.cos(ang)*r + vec[0]*0.35).toFixed(1) + "px;" +
+      "--sy:" + (Math.sin(ang)*r + vec[1]*0.35).toFixed(1) + "px;" +
+      "animation-delay:" + (k * 28) + "ms;";
+    fx.appendChild(st);
+    setTimeout(()=> st.remove(), 760);
+  });
+}
+
 function doExit(){
   if(selected<0 || won) return;
   const g = exitGateFor(blocks, selected, gates);
   if(!g) return;
   pushHistory();
   const bi = selected;
+  const exitingBlock = blocks[bi];
   blocks = blocks.filter((_,i)=> i!==bi);
   selected = -1; moves++;
-  sndExit(); render();
+  sndExit();
+  playExitFX(exitingBlock, g);
+  render(g);
   if(blocks.length===0){
     won = true;
     document.getElementById("msg").textContent =
@@ -278,7 +1021,7 @@ function doExit(){
   }
 }
 
-function render(){
+function render(flashedGate){
   document.getElementById("moves").textContent = moves;
   document.getElementById("left").textContent = blocks.length;
   const stage = document.getElementById("stage");
@@ -299,10 +1042,12 @@ function render(){
         (gt.side==="left"   && x===-1 && y>=gt.at && y<gt.at+gt.len) ||
         (gt.side==="right"  && x===W  && y>=gt.at && y<gt.at+gt.len));
       if(g){
-        d.className = "gate";
-        d.style.background = "linear-gradient(180deg," + COLORS[g.color][0] + "," + COLORS[g.color][1] + ")";
-        d.textContent = ARROW[g.side];
+        d.className = "gate side-" + g.side;
+        d.style.setProperty("--gc1", COLORS[g.color][0]);
+        d.style.setProperty("--gc2", COLORS[g.color][1]);
+        d.innerHTML = '<span class="gate-arrow">' + ARROW[g.side] + '</span>';
         if(selected>=0 && exitGateFor(blocks, selected, gates) === g) d.classList.add("ready");
+        if(flashedGate && flashedGate === g) d.classList.add("flash");
         d.addEventListener("click", doExit);
       } else {
         d.className = "frame";
@@ -310,11 +1055,13 @@ function render(){
       grid.appendChild(d);
     }
   }
-  // ブロック層
+  // ブロック層（#grid の inset:6px と正確に一致させる）
   const layer = document.getElementById("layer");
   const uw = 100/(W+2), uh = 100/(H+2);
-  layer.style.left = uw + "%"; layer.style.top = uh + "%";
-  layer.style.width = (uw*W) + "%"; layer.style.height = (uh*H) + "%";
+  layer.style.left = "calc(6px + (100% - 12px) * " + (uw/100) + ")";
+  layer.style.top  = "calc(6px + (100% - 12px) * " + (uh/100) + ")";
+  layer.style.width  = "calc((100% - 12px) * " + ((uw*W)/100) + ")";
+  layer.style.height = "calc((100% - 12px) * " + ((uh*H)/100) + ")";
   layer.innerHTML = "";
   blocks.forEach((b, i)=>{
     const xs = b.cells.map(c=>c[0]), ys = b.cells.map(c=>c[1]);
@@ -326,19 +1073,7 @@ function render(){
     el.style.top = (miny*100/H) + "%";
     el.style.width = ((maxx-minx+1)*100/W) + "%";
     el.style.height = ((maxy-miny+1)*100/H) + "%";
-    el.style.background = "transparent";
-    // セル単位で描く（L字などに対応）
-    b.cells.forEach(c=>{
-      const cell = document.createElement("div");
-      cell.style.cssText = "position:absolute;border-radius:14%;" +
-        "left:" + ((c[0]-minx)*100/(maxx-minx+1)) + "%;top:" + ((c[1]-miny)*100/(maxy-miny+1)) + "%;" +
-        "width:" + (100/(maxx-minx+1)) + "%;height:" + (100/(maxy-miny+1)) + "%;" +
-        "background:linear-gradient(180deg," + COLORS[b.color][0] + "," + COLORS[b.color][1] + ");" +
-        "box-shadow: inset 0 3px 4px rgba(255,255,255,.45), inset 0 -5px 6px rgba(0,0,0,.30), 0 3px 5px rgba(0,0,0,.35);";
-      const st = document.createElement("div"); st.className = "stud";
-      cell.appendChild(st);
-      el.appendChild(cell);
-    });
+    populateBlockCells(el, b, minx, maxx, miny, maxy);
     el.addEventListener("pointerdown", (ev)=>{
       ev.stopPropagation();
       if(won) return;
@@ -421,15 +1156,33 @@ LEVELS.forEach((L, i)=>{
 });
 
 function confetti(){
-  const cols = Object.values(COLORS).map(c=>c[0]);
-  for(let i=0;i<70;i++){
+  const cols = Object.values(COLORS).map(c=>c[0]).concat(["#fff3a1", "#ffffff"]);
+  const cx = window.innerWidth * 0.5, cy = window.innerHeight * 0.44;
+  const stars = ["⭐", "🌟", "✨", "⭐"];
+  for(let i=0; i<18; i++){
+    const s = document.createElement("div");
+    s.className = "win-star-fx";
+    s.textContent = stars[i % stars.length];
+    const ang = (Math.PI * 2 * i / 18) + (Math.random() - 0.5) * 0.25;
+    const dist = 80 + Math.random() * 190;
+    s.style.cssText =
+      "left:" + cx + "px;top:" + cy + "px;font-size:" + (16 + Math.random()*14).toFixed(1) + "px;" +
+      "--sx:" + (Math.cos(ang)*dist).toFixed(1) + "px;" +
+      "--sy:" + (Math.sin(ang)*dist - 25).toFixed(1) + "px;" +
+      "animation-duration:" + (0.9 + Math.random()*0.6).toFixed(2) + "s;" +
+      "animation-delay:" + (Math.random()*0.2).toFixed(2) + "s;";
+    document.body.appendChild(s);
+    setTimeout(()=> s.remove(), 1900);
+  }
+  for(let i=0;i<85;i++){
     const d = document.createElement("div");
     d.className = "confetti";
-    const s = 6 + Math.random()*8;
-    d.style.cssText = "left:" + (Math.random()*100) + "vw;width:" + s + "px;height:" + (s*0.5) + "px;background:" +
-      cols[i % cols.length] + ";animation-duration:" + (1.6 + Math.random()*1.8) + "s;animation-delay:" + (Math.random()*0.5) + "s;";
+    const s = 6 + Math.random()*9;
+    d.style.cssText = "left:" + (Math.random()*100).toFixed(1) + "vw;width:" + s.toFixed(1) + "px;height:" + (s*0.52).toFixed(1) + "px;background:" +
+      cols[i % cols.length] + ";--sway:" + ((Math.random()-0.5)*110).toFixed(1) + "px;--sway2:" + ((Math.random()-0.5)*120).toFixed(1) + "px;" +
+      "animation-duration:" + (1.7 + Math.random()*1.9).toFixed(2) + "s;animation-delay:" + (Math.random()*0.6).toFixed(2) + "s;";
     document.body.appendChild(d);
-    setTimeout(()=> d.remove(), 4200);
+    setTimeout(()=> d.remove(), 4500);
   }
 }
 
