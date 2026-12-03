@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ブロックアウト 〜 ブロックをそとへ</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+    background: radial-gradient(1200px 800px at 50% -10%, #2b3a6e 0%, #141b3d 55%, #0b1030 100%);
+    color:#fff; min-height:100vh;
+    display:flex; flex-direction:column; align-items:center;
+    padding:14px 10px 34px; user-select:none; -webkit-user-select:none;
+    overflow-x:hidden; touch-action:manipulation;
+  }
+  h1 { font-size:25px; letter-spacing:.06em; text-shadow:0 2px 10px rgba(120,160,255,.55); }
+  h1 .star { color:#ffd94d; }
+  .sub { font-size:12px; opacity:.75; margin-top:2px; text-align:center; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center; margin:13px 0 4px; max-width:520px; }
+  .stat { background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.18); border-radius:999px; padding:6px 14px; font-size:14px; }
+  button {
+    font-family:inherit; font-size:15px; color:#fff; cursor:pointer;
+    background:linear-gradient(180deg,#4a63c8,#35499c);
+    border:1px solid rgba(255,255,255,.25); border-radius:999px;
+    padding:8px 16px; box-shadow:0 3px 0 rgba(0,0,0,.35);
+  }
+  button:active { transform:translateY(2px); box-shadow:0 1px 0 rgba(0,0,0,.35); }
+  button.sub2 { background:linear-gradient(180deg,#5a5f7d,#3c405c); }
+  button.lv.on { background:linear-gradient(180deg,#ffb03a,#e8590c); }
+  /* ===== ステージ ===== */
+  #stage {
+    position:relative; margin-top:16px;
+    width:min(92vw, 460px);
+    background:linear-gradient(180deg,#4b3f8f,#372c6e);
+    border-radius:18px; box-shadow:0 10px 24px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.25);
+  }
+  #grid { position:absolute; inset:0; display:grid; }
+  .frame { background:linear-gradient(180deg,#5a4ca8,#463a8c); border-radius:6px; margin:2px;
+    box-shadow: inset 0 2px 3px rgba(255,255,255,.25), inset 0 -2px 3px rgba(0,0,0,.3); }
+  .cell { background:rgba(20,16,60,.55); border-radius:4px; margin:1px;
+    box-shadow: inset 0 0 0 1px rgba(130,140,255,.14); }
+  .gate {
+    margin:2px; border-radius:6px; display:flex; align-items:center; justify-content:center;
+    font-size:15px; font-weight:bold; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.5);
+    box-shadow: inset 0 2px 3px rgba(255,255,255,.4), inset 0 -3px 4px rgba(0,0,0,.35), 0 0 0 1px rgba(0,0,0,.25);
+    cursor:pointer; position:relative; z-index:5;
+  }
+  .gate.ready { animation:pulse .7s ease-in-out infinite alternate; }
+  @keyframes pulse { from { filter:brightness(1); } to { filter:brightness(1.45); } }
+  #layer { position:absolute; }
+  .block {
+    position:absolute; border-radius:14%;
+    box-shadow: inset 0 3px 4px rgba(255,255,255,.45), inset 0 -5px 6px rgba(0,0,0,.30), 0 4px 7px rgba(0,0,0,.45);
+    transition:left .16s ease, top .16s ease, opacity .3s ease, transform .3s ease;
+    cursor:pointer; z-index:3;
+  }
+  .block.sel { outline:3px solid #fff; outline-offset:1px; z-index:4;
+    filter:brightness(1.18); }
+  .stud {
+    position:absolute; width:34%; height:34%; left:33%; top:33%;
+    transform:translate(-50%,-50%); border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), rgba(255,255,255,.08) 55%, rgba(0,0,0,.14));
+    box-shadow: inset 0 -2px 3px rgba(0,0,0,.22), 0 1px 1px rgba(255,255,255,.25);
+  }
+  /* ===== 方向パッド ===== */
+  #pad { display:grid; grid-template-columns:repeat(3,58px); grid-template-rows:repeat(3,58px);
+    gap:6px; margin-top:18px; }
+  #pad button { border-radius:16px; font-size:24px; padding:0; background:linear-gradient(180deg,#5a4ca8,#3c2f78); }
+  #pad .sp { visibility:hidden; }
+  #msg { min-height:30px; font-size:19px; margin-top:14px; text-align:center; }
+  .hint { font-size:12px; opacity:.65; margin-top:4px; text-align:center; line-height:1.7; max-width:480px; }
+  .confetti { position:fixed; top:-12px; border-radius:3px; pointer-events:none; z-index:50; animation:fall linear forwards; }
+  @keyframes fall { to { transform:translateY(105vh) rotate(720deg); opacity:.9; } }
+</style>
+</head>
+<body>
+  <h1><span class="star">★</span> ブロックアウト <span class="star">★</span></h1>
+  <div class="sub">ブロックを うごかして、おなじ色の 出口から そとへ出そう</div>
+
+  <div class="bar">
+    <span class="stat">レベル <b id="lvname">1</b></span>
+    <span class="stat">てすう：<b id="moves">0</b></span>
+    <span class="stat">のこり：<b id="left">0</b></span>
+  </div>
+  <div class="bar" id="levels"></div>
+  <div class="bar">
+    <button id="undo" class="sub2">↩ もどす</button>
+    <button id="reset" class="sub2">はじめから</button>
+  </div>
+
+  <div id="stage">
+    <div id="grid"></div>
+    <div id="layer"></div>
+  </div>
+
+  <div id="pad">
+    <span class="sp"></span><button data-dx="0" data-dy="-1">⬆</button><span class="sp"></span>
+    <button data-dx="-1" data-dy="0">⬅</button><span class="sp"></span><button data-dx="1" data-dy="0">➡</button>
+    <span class="sp"></span><button data-dx="0" data-dy="1">⬇</button><span class="sp"></span>
+  </div>
+
+  <div id="msg"></div>
+  <div class="hint">あそびかた：ブロックをタップして えらぶ → やじるしボタン（または スワイプ）で うごかす。<br>
+  おなじ色の出口に ぴったり ついたら、出口をタップすると そとへ出られます。</div>
+
+<script>
+"use strict";
+/* ===== 色 ===== */
+const COLORS = {
+  red:    ["#ff8787","#e03131"],
+  blue:   ["#4dabf7","#1971c2"],
+  green:  ["#69db7c","#2f9e44"],
+  yellow: ["#ffe066","#f08c00"],
+  purple: ["#da77f2","#9c36b5"],
+  pink:   ["#faa2c1","#d6336c"],
+  orange: ["#ffa94d","#e8590c"],
+  cyan:   ["#66d9e8","#1098ad"],
+};
+const ARROW = { top:"⬆", bottom:"⬇", left:"⬅", right:"➡" };
+
+/* ===== レベル定義 =====
+   cells: [x,y]（x=左→右, y=上→下）
+   gates: side=出口のある辺, at=辺に沿った開始位置, len=出口の長さ, color */
+const LEVELS = [
+  { name:"はじめのいっぽ", w:5, h:5,
+    blocks:[
+      { color:"red",    cells:[[0,1],[1,1],[0,2],[1,2]] },
+      { color:"blue",   cells:[[2,3],[3,3]] },
+      { color:"yellow", cells:[[4,0]] },
+    ],
+    gates:[
+      { side:"top",    at:0, len:2, color:"red" },
+      { side:"right",  at:3, len:1, color:"blue" },
+      { side:"bottom", at:4, len:1, color:"yellow" },
+    ] },
+  { name:"まがりかど", w:6, h:6,
+    blocks:[
+      { color:"red",    cells:[[1,0],[1,1],[1,2],[2,2]] },
+      { color:"green",  cells:[[4,1],[5,1],[4,2],[5,2]] },
+      { color:"purple", cells:[[1,4],[2,4],[3,4]] },
+      { color:"pink",   cells:[[4,5]] },
+    ],
+    gates:[
+      { side:"left",   at:0, len:3, color:"red" },
+      { side:"top",    at:4, len:2, color:"green" },
+      { side:"bottom", at:1, len:3, color:"purple" },
+      { side:"right",  at:5, len:1, color:"pink" },
+    ] },
+  { name:"ゆずりあい", w:6, h:6,
+    blocks:[
+      { color:"purple", cells:[[0,1],[1,1]] },
+      { color:"green",  cells:[[4,2],[4,3]] },
+      { color:"red",    cells:[[2,2],[3,2],[2,3],[3,3]] },
+      { color:"yellow", cells:[[1,5]] },
+    ],
+    gates:[
+      { side:"top",    at:0, len:2, color:"purple" },
+      { side:"bottom", at:4, len:1, color:"green" },
+      { side:"right",  at:2, len:2, color:"red" },
+      { side:"left",   at:5, len:1, color:"yellow" },
+    ] },
+  { name:"だいぼうけん", w:7, h:7,
+    blocks:[
+      { color:"pink",   cells:[[1,1],[1,2]] },
+      { color:"blue",   cells:[[4,0],[5,0],[4,1],[5,1]] },
+      { color:"red",    cells:[[1,3],[2,3],[3,3]] },
+      { color:"yellow", cells:[[5,3],[5,4],[5,5]] },
+      { color:"green",  cells:[[0,4],[0,5],[1,5]] },
+      { color:"purple", cells:[[6,3]] },
+    ],
+    gates:[
+      { side:"top",    at:1, len:1, color:"pink" },
+      { side:"right",  at:0, len:2, color:"blue" },
+      { side:"left",   at:3, len:1, color:"red" },
+      { side:"bottom", at:5, len:1, color:"yellow" },
+      { side:"bottom", at:0, len:2, color:"green" },
+      { side:"right",  at:3, len:1, color:"purple" },
+    ] },
+];
+
+/* ===== 純ロジック（テスト可能に保つ） ===== */
+function cloneBlocks(blocks){ return blocks.map(b => ({ color:b.color, cells:b.cells.map(c=>c.slice()) })); }
+function cellKey(x,y){ return x + "," + y; }
+function occupiedSet(blocks, except){
+  const s = new Set();
+  blocks.forEach((b,i)=>{ if(i!==except) b.cells.forEach(c=> s.add(cellKey(c[0],c[1]))); });
+  return s;
+}
+function trySlide(blocks, i, dx, dy, w, h){
+  const occ = occupiedSet(blocks, i);
+  const nc = blocks[i].cells.map(c=>[c[0]+dx, c[1]+dy]);
+  for(const c of nc){
+    if(c[0]<0 || c[1]<0 || c[0]>=w || c[1]>=h) return null;
+    if(occ.has(cellKey(c[0],c[1]))) return null;
+  }
+  const nb = cloneBlocks(blocks); nb[i].cells = nc; return nb;
+}
+function exitGateFor(blocks, i, gates){
+  const b = blocks[i];
+  for(const g of gates){
+    if(g.color !== b.color) continue;
+    let touch = [];
+    if(g.side==="top")    touch = b.cells.filter(c=>c[1]===0).map(c=>c[0]);
+    if(g.side==="bottom") touch = b.cells.filter(c=>c[1]===MAXH-1).map(c=>c[0]);
+    if(g.side==="left")   touch = b.cells.filter(c=>c[0]===0).map(c=>c[1]);
+    if(g.side==="right")  touch = b.cells.filter(c=>c[0]===MAXW-1).map(c=>c[1]);
+    if(!touch.length) continue;
+    touch.sort((a,b2)=>a-b2);
+    const span = []; for(let k=0;k<g.len;k++) span.push(g.at+k);
+    if(JSON.stringify(touch)===JSON.stringify(span)) return g;
+  }
+  return null;
+}
+let MAXW = 0, MAXH = 0; // exitGateFor 用（レベル読込時に設定）
+
+/* ===== 状態 ===== */
+let levelIdx = 0, blocks = [], gates = [], W = 0, H = 0;
+let selected = -1, moves = 0, history = [], won = false;
+let audioCtx = null;
+
+function beep(freq, dur, type, vol, when){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    const t = audioCtx.currentTime + (when||0);
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type||"sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol||0.06, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur);
+  }catch(e){}
+}
+const sndPick = ()=> beep(660,.07,"sine",.05);
+const sndMove = ()=> beep(420,.08,"sine",.05);
+const sndBad  = ()=> beep(160,.15,"square",.04);
+const sndExit = ()=> [523,659,784].forEach((f,i)=> beep(f,.14,"triangle",.06,i*.06));
+const sndWin  = ()=> [523,659,784,1047,1319].forEach((f,i)=> beep(f,.24,"triangle",.07,i*.11));
+
+function loadLevel(idx){
+  levelIdx = idx;
+  const L = LEVELS[idx];
+  W = L.w; H = L.h; MAXW = W; MAXH = H;
+  blocks = cloneBlocks(L.blocks);
+  gates = L.gates;
+  selected = -1; moves = 0; history = []; won = false;
+  document.getElementById("lvname").textContent = (idx+1) + "：" + L.name;
+  document.getElementById("msg").textContent = "";
+  document.querySelectorAll("#levels button").forEach((b,i)=> b.classList.toggle("on", i===idx));
+  render();
+}
+
+function pushHistory(){ history.push({ blocks: cloneBlocks(blocks), moves }); }
+
+function doSlide(dx, dy){
+  if(selected<0 || won) return;
+  const nb = trySlide(blocks, selected, dx, dy, W, H);
+  if(!nb){ sndBad(); return; }
+  pushHistory();
+  blocks = nb; moves++;
+  sndMove(); render();
+}
+function doExit(){
+  if(selected<0 || won) return;
+  const g = exitGateFor(blocks, selected, gates);
+  if(!g) return;
+  pushHistory();
+  const bi = selected;
+  blocks = blocks.filter((_,i)=> i!==bi);
+  selected = -1; moves++;
+  sndExit(); render();
+  if(blocks.length===0){
+    won = true;
+    document.getElementById("msg").textContent =
+      "🎉 レベルクリア！ " + moves + "て で できたね！" +
+      (levelIdx+1 < LEVELS.length ? " つぎのレベルへどうぞ" : " ぜんぶクリア、おめでとう！");
+    sndWin(); confetti();
+  }
+}
+
+function render(){
+  document.getElementById("moves").textContent = moves;
+  document.getElementById("left").textContent = blocks.length;
+  const stage = document.getElementById("stage");
+  stage.style.aspectRatio = (W+2) + " / " + (H+2);
+  const grid = document.getElementById("grid");
+  grid.style.gridTemplateColumns = "repeat(" + (W+2) + ", 1fr)";
+  grid.style.gridTemplateRows = "repeat(" + (H+2) + ", 1fr)";
+  grid.innerHTML = "";
+  // 枠とセルと出口
+  for(let y=-1; y<=H; y++){
+    for(let x=-1; x<=W; x++){
+      const inner = x>=0 && x<W && y>=0 && y<H;
+      const d = document.createElement("div");
+      if(inner){ d.className = "cell"; grid.appendChild(d); continue; }
+      const g = gates.find(gt =>
+        (gt.side==="top"    && y===-1 && x>=gt.at && x<gt.at+gt.len) ||
+        (gt.side==="bottom" && y===H  && x>=gt.at && x<gt.at+gt.len) ||
+        (gt.side==="left"   && x===-1 && y>=gt.at && y<gt.at+gt.len) ||
+        (gt.side==="right"  && x===W  && y>=gt.at && y<gt.at+gt.len));
+      if(g){
+        d.className = "gate";
+        d.style.background = "linear-gradient(180deg," + COLORS[g.color][0] + "," + COLORS[g.color][1] + ")";
+        d.textContent = ARROW[g.side];
+        if(selected>=0 && exitGateFor(blocks, selected, gates) === g) d.classList.add("ready");
+        d.addEventListener("click", doExit);
+      } else {
+        d.className = "frame";
+      }
+      grid.appendChild(d);
+    }
+  }
+  // ブロック層
+  const layer = document.getElementById("layer");
+  const uw = 100/(W+2), uh = 100/(H+2);
+  layer.style.left = uw + "%"; layer.style.top = uh + "%";
+  layer.style.width = (uw*W) + "%"; layer.style.height = (uh*H) + "%";
+  layer.innerHTML = "";
+  blocks.forEach((b, i)=>{
+    const xs = b.cells.map(c=>c[0]), ys = b.cells.map(c=>c[1]);
+    const minx = Math.min(...xs), maxx = Math.max(...xs);
+    const miny = Math.min(...ys), maxy = Math.max(...ys);
+    const el = document.createElement("div");
+    el.className = "block" + (i===selected ? " sel" : "");
+    el.style.left = (minx*100/W) + "%";
+    el.style.top = (miny*100/H) + "%";
+    el.style.width = ((maxx-minx+1)*100/W) + "%";
+    el.style.height = ((maxy-miny+1)*100/H) + "%";
+    el.style.background = "transparent";
+    // セル単位で描く（L字などに対応）
+    b.cells.forEach(c=>{
+      const cell = document.createElement("div");
+      cell.style.cssText = "position:absolute;border-radius:14%;" +
+        "left:" + ((c[0]-minx)*100/(maxx-minx+1)) + "%;top:" + ((c[1]-miny)*100/(maxy-miny+1)) + "%;" +
+        "width:" + (100/(maxx-minx+1)) + "%;height:" + (100/(maxy-miny+1)) + "%;" +
+        "background:linear-gradient(180deg," + COLORS[b.color][0] + "," + COLORS[b.color][1] + ");" +
+        "box-shadow: inset 0 3px 4px rgba(255,255,255,.45), inset 0 -5px 6px rgba(0,0,0,.30), 0 3px 5px rgba(0,0,0,.35);";
+      const st = document.createElement("div"); st.className = "stud";
+      cell.appendChild(st);
+      el.appendChild(cell);
+    });
+    el.addEventListener("click", (ev)=>{
+      ev.stopPropagation();
+      if(won) return;
+      selected = (selected === i) ? -1 : i;
+      if(selected>=0) sndPick();
+      render();
+    });
+    layer.appendChild(el);
+  });
+}
+
+/* スワイプ */
+let touchStart = null;
+document.getElementById("stage").addEventListener("pointerdown", e=>{ touchStart = [e.clientX, e.clientY]; });
+document.getElementById("stage").addEventListener("pointerup", e=>{
+  if(!touchStart) return;
+  const dx = e.clientX - touchStart[0], dy = e.clientY - touchStart[1];
+  touchStart = null;
+  if(Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  if(Math.abs(dx) > Math.abs(dy)) doSlide(Math.sign(dx), 0); else doSlide(0, Math.sign(dy));
+});
+document.querySelectorAll("#pad button").forEach(b=>{
+  b.addEventListener("click", ()=> doSlide(parseInt(b.dataset.dx,10), parseInt(b.dataset.dy,10)));
+});
+document.addEventListener("keydown", e=>{
+  const m = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0] }[e.key];
+  if(m){ e.preventDefault(); doSlide(m[0], m[1]); }
+  if(e.key === "Enter" || e.key === " ") doExit();
+});
+document.getElementById("undo").addEventListener("click", ()=>{
+  const hst = history.pop();
+  if(!hst) return;
+  blocks = hst.blocks; moves = hst.moves; selected = -1; won = false;
+  document.getElementById("msg").textContent = "";
+  render();
+});
+document.getElementById("reset").addEventListener("click", ()=> loadLevel(levelIdx));
+
+const lvBar = document.getElementById("levels");
+LEVELS.forEach((L, i)=>{
+  const b = document.createElement("button");
+  b.className = "lv sub2"; b.textContent = "レベル" + (i+1);
+  b.addEventListener("click", ()=> loadLevel(i));
+  lvBar.appendChild(b);
+});
+
+function confetti(){
+  const cols = Object.values(COLORS).map(c=>c[0]);
+  for(let i=0;i<70;i++){
+    const d = document.createElement("div");
+    d.className = "confetti";
+    const s = 6 + Math.random()*8;
+    d.style.cssText = "left:" + (Math.random()*100) + "vw;width:" + s + "px;height:" + (s*0.5) + "px;background:" +
+      cols[i % cols.length] + ";animation-duration:" + (1.6 + Math.random()*1.8) + "s;animation-delay:" + (Math.random()*0.5) + "s;";
+    document.body.appendChild(d);
+    setTimeout(()=> d.remove(), 4200);
+  }
+}
+
+loadLevel(0);
+</script>
+</body>
+</html>
