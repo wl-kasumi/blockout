@@ -339,8 +339,17 @@ function render(){
       cell.appendChild(st);
       el.appendChild(cell);
     });
+    el.addEventListener("pointerdown", (ev)=>{
+      ev.stopPropagation();
+      if(won) return;
+      if(selected !== i){ selected = i; sndPick(); pendingSelect = i; }
+      drag = { bi:i, lastX:ev.clientX, lastY:ev.clientY, moved:false };
+      render();
+    });
     el.addEventListener("click", (ev)=>{
       ev.stopPropagation();
+      if(suppressClick){ suppressClick = false; return; }
+      if(pendingSelect === i){ pendingSelect = -1; return; }
       if(won) return;
       selected = (selected === i) ? -1 : i;
       if(selected>=0) sndPick();
@@ -349,6 +358,32 @@ function render(){
     layer.appendChild(el);
   });
 }
+
+/* ドラッグで直接移動 */
+let drag = null, suppressClick = false, pendingSelect = -1;
+document.addEventListener("pointermove", (e)=>{
+  if(!drag || won) return;
+  const layer = document.getElementById("layer");
+  const cellPx = layer.getBoundingClientRect().width / W;
+  const dx = e.clientX - drag.lastX, dy = e.clientY - drag.lastY;
+  if(Math.max(Math.abs(dx), Math.abs(dy)) < cellPx * 0.45) return;
+  const bi = drag.bi;
+  if(blocks[bi] === undefined){ drag = null; return; }
+  let ok = false;
+  if(Math.abs(dx) > Math.abs(dy)){
+    const nb = trySlide(blocks, bi, Math.sign(dx), 0, W, H);
+    if(nb){ pushHistory(); blocks = nb; moves++; ok = true; }
+  } else {
+    const nb = trySlide(blocks, bi, 0, Math.sign(dy), W, H);
+    if(nb){ pushHistory(); blocks = nb; moves++; ok = true; }
+  }
+  if(ok){ drag.moved = true; sndMove(); render(); }
+  drag.lastX = e.clientX; drag.lastY = e.clientY;
+});
+document.addEventListener("pointerup", ()=>{
+  if(drag && drag.moved) suppressClick = true;
+  drag = null;
+});
 
 /* スワイプ */
 let touchStart = null;
